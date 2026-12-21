@@ -1,16 +1,18 @@
 # Pages is set to "Deploy from a branch" (main), so GitHub serves the repo files as they are.
 # This workflow keeps pages/manifest.json (the list the home page reads) in sync with pages/*.html
-# and commits it back. Commits made with GITHUB_TOKEN don't trigger workflows, so there's no loop.
+# and commits it back. Commits made with GITHUB_TOKEN don't trigger workflows (no loop), but they
+# also don't trigger a Pages build, so the last step requests one explicitly.
 name: Update page list
 
 on:
   push:
     branches: ["main"]
-    paths: ["pages/**.html", "scripts/build-manifest.mjs"]
+    paths: ["pages/**.html", "scripts/build-manifest.mjs", ".github/workflows/manifest.yml"]
   workflow_dispatch:
 
 permissions:
   contents: write
+  pages: write
 
 concurrency:
   group: manifest
@@ -32,3 +34,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "Update pages/manifest.json"
           git push
+      - name: Request Pages build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X POST "repos/${{ github.repository }}/pages/builds"

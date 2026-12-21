@@ -1,0 +1,34 @@
+# Pages is set to "Deploy from a branch" (main), so GitHub serves the repo files as they are.
+# This workflow keeps pages/manifest.json (the list the home page reads) in sync with pages/*.html
+# and commits it back. Commits made with GITHUB_TOKEN don't trigger workflows, so there's no loop.
+name: Update page list
+
+on:
+  push:
+    branches: ["main"]
+    paths: ["pages/**.html", "scripts/build-manifest.mjs"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: manifest
+  cancel-in-progress: false
+
+jobs:
+  manifest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history so each page gets its last-commit date
+      - run: node scripts/build-manifest.mjs
+      - name: Commit manifest if changed
+        run: |
+          git add pages/manifest.json
+          if git diff --cached --quiet; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Update pages/manifest.json"
+          git push

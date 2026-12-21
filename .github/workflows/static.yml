@@ -31,6 +31,10 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # full history so each page gets its last-commit date
+      - name: Build page list (pages/manifest.json)
+        run: node scripts/build-manifest.mjs
       - name: Setup Pages
         uses: actions/configure-pages@v5
       - name: Upload artifact

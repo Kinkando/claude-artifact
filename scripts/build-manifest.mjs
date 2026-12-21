@@ -1,8 +1,8 @@
 // Scans pages/*.html and writes pages/manifest.json for the home page (index.html).
 // Title comes from <title>; description from <meta name="description"> or <meta name="claude:search">;
-// date from the file's last git commit (falls back to file mtime).
-// Run locally: node scripts/build-manifest.mjs
-import { readdirSync, readFileSync, writeFileSync, statSync } from "node:fs";
+// date from the file's last git commit, or "now" if it has uncommitted changes (e.g. in the pre-commit hook).
+// Run locally: node scripts/build-manifest.mjs  (the pre-commit hook in .githooks/ runs it for you)
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -19,10 +19,15 @@ const meta = (html, name) => {
   return m ? decode(m[1]) : "";
 };
 
-const gitDate = (file) => {
-  try {
-    return execFileSync("git", ["log", "-1", "--format=%cI", "--", file], { cwd: root, encoding: "utf8" }).trim();
-  } catch { return ""; }
+const git = (...args) => {
+  try { return execFileSync("git", args, { cwd: root, encoding: "utf8" }).trim(); } catch { return ""; }
+};
+
+// New or edited pages are about to be committed, so their date is now; otherwise use the last commit.
+const pageDate = (file) => {
+  const changed = git("status", "--porcelain", "--", file);
+  const d = changed ? "" : git("log", "-1", "--format=%cI", "--", file);
+  return new Date(d || Date.now()).toISOString();
 };
 
 const pages = readdirSync(dir)
@@ -35,7 +40,7 @@ const pages = readdirSync(dir)
       file: `pages/${f}`,
       title: t ? decode(t[1]) : f.replace(/\.html$/, ""),
       description: meta(html, "description") || meta(html, "claude:search"),
-      date: gitDate(path) || statSync(path).mtime.toISOString(),
+      date: pageDate(path),
     };
   })
   .sort((a, b) => b.date.localeCompare(a.date));
